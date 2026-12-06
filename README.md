@@ -69,6 +69,28 @@ The testbench prints a PASS or FAIL line for each check and `ALL TESTS PASSED` a
 - The reset has no authorization check beyond the button itself.
 - The silence and filter times are placeholder parameters, in clock ticks.
 
+## Why the code is written this way
+
+Each block in the code has a comment banner with `WHAT` (what the block does) and `WHY` (the
+reason it is written that way, usually a bug it avoids). The main ones, so they are easy to
+remember when you open the code again:
+
+- **The smoke filter is its own counter, separate from the FSM.** The filter deals with noise
+  and the FSM deals with the alarm, so the FSM stays small. A reading of 0 restarts the streak,
+  and the count stops at `SMOKE_TICKS` so it cannot wrap around during a long fire.
+- **`ALARM` is latched.** It leaves only when the smoke is gone AND the reset button is pressed.
+  Someone has to confirm it is safe, and a reset while smoke is still present does nothing.
+- **The silence timer is tied to the state, not to the button.** `silence_btn` is a brief press
+  that is high for one tick only, so the delay has to be measured by time spent in `SILENCED`.
+- **The silence timer is cleared whenever the state is not `SILENCED`.** If someone resets while
+  silenced, a leftover count would make the next silence shorter than it should be.
+- **The alarm counter counts on `state == IDLE && next_state == ALARM`.** That is true for
+  exactly one tick per alarm. Counting every tick in `ALARM` would add 100 for a 100-tick alarm.
+  A re-sound after a silence goes `SILENCED` to `ALARM`, so it is not counted as a new alarm.
+- **The alarm counter saturates at `8'hFF`.** It stops instead of wrapping to 0, so an old count
+  can never quietly look like a new one.
+- **`siren` defaults to 0 at the top of the output block.** Only `ALARM` sets it to 1.
+
 ## Note
 
 This was an individual project. I used AI tools (Claude) to help me with errors, Verilog
